@@ -3,7 +3,7 @@
 **Crawler**
 - [x] Print links from one page
 - [x] Keep same-origin links, no duplicates
-- [ ] Visit all with a queue + visited set, skip logout
+- [x] Visit all with a queue + visited set, skip logout
 - [ ] Log errors and screenshot per page
 
 **Login**

@@ -51,36 +51,66 @@ async function main() {
   const browser = await chromium.launch({
     headless: true
   });
-  const page = await browser.newPage();
 
+  const page = await browser.newPage();
 
   page.on("pageerror", e => console.log("JS error:", e.message));
   page.on("response", r => {
     if (r.status() >= 400) console.log(r.status(), r.url());
   });
 
-  await page.goto(url)
-  await page.waitForLoadState()
+  const queue: string[] = [url];
+  const visited = new Set<string>();
+  const allLinksAcc: string[] = [];
 
-  const linksToVisit: string[] = [...(await getUrlsOfThisPage(page, url))];
-  const allLinksAcc:string[] = [""]
+  const MAX_PAGES = 15;
+
   let counter = 0;
 
-  while (linksToVisit.length !== 0 || counter === 15) {
-    const nextUrl = linksToVisit[counter];
-    if (nextUrl === undefined) break;
+  while (queue.length > 0 && counter < MAX_PAGES) {
+    const nextUrl = queue.shift()!;
 
-    let newLinks = await getUrlsOfThisPage(page, nextUrl);
-    linksToVisit.push(...newLinks);
-    allLinksAcc.push(...newLinks);
-    linksToVisit.shift()
+    if (visited.has(nextUrl)) continue;
 
+    visited.add(nextUrl);
 
-    counter++;
+    const nextPage = await browser.newPage();
+
+    try {
+      console.log(`\n[${counter + 1}] Visiting: ${nextUrl}`);
+await nextPage.goto(nextUrl); await nextPage.waitForLoadState("domcontentloaded");
+      const pageTitle = await nextPage.title();
+await page.screenshot({
+      path:`${pageTitle}.png`, 
+      fullPage: true,
+    });
+      const newLinks = await getUrlsOfThisPage(nextPage, nextUrl);
+
+      for (const link of newLinks) {
+        if (!visited.has(link)) {
+          queue.push(link);
+        }
+      }
+
+      allLinksAcc.push(...newLinks);
+
+      console.log("Discovered:", newLinks);
+      console.log("Queue size:", queue.length);
+
+      counter++;
+
+    } catch (error) {
+      console.error(`Failed to visit ${nextUrl}:`, error);
+    } finally {
+      await nextPage.close();
+    }
   }
 
-  console.log(...allLinksAcc)
-  console.log(counter)
+  console.log("\n========== CRAWL COMPLETE ==========");
+  console.log("Pages visited:", counter);
+  console.log("Unique pages:", visited.size);
+  console.log("All discovered links:", [...new Set(allLinksAcc)]);
+
   await browser.close();
 }
 
