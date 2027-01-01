@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import type { Page } from "playwright";
+import { Command } from "commander";
+
 
 const getRootDomain = (hostname: string) => {
   const parts = hostname.toLowerCase().split(".");
@@ -40,13 +42,7 @@ const getUrlsOfThisPage = async (page: Page, url: string): Promise<Set<string>> 
   return sameSiteLinks;
 }
 
-// queue => shift(), push(), pop(), empty()
-
-
-
-async function main() {
-  const url = process.argv[2];
-  if (!url) throw new Error("Usage: npm start -- <url>");
+const testURL = async (url:string,tier:number = 1,headless:boolean = false) => {
 
   const browser = await chromium.launch({
     headless: true
@@ -78,12 +74,8 @@ async function main() {
 
     try {
       console.log(`\n[${counter + 1}] Visiting: ${nextUrl}`);
-await nextPage.goto(nextUrl); await nextPage.waitForLoadState("domcontentloaded");
-      const pageTitle = await nextPage.title();
-await page.screenshot({
-      path:`${pageTitle}.png`, 
-      fullPage: true,
-    });
+      await nextPage.goto(nextUrl); await nextPage.waitForLoadState("domcontentloaded");
+
       const newLinks = await getUrlsOfThisPage(nextPage, nextUrl);
 
       for (const link of newLinks) {
@@ -106,12 +98,38 @@ await page.screenshot({
     }
   }
 
+
   console.log("\n========== CRAWL COMPLETE ==========");
   console.log("Pages visited:", counter);
   console.log("Unique pages:", visited.size);
   console.log("All discovered links:", [...new Set(allLinksAcc)]);
 
   await browser.close();
+}
+
+async function main() {
+  const program = new Command();
+
+  program
+    .name("Gaunlet")
+    .description("My first CLI tool")
+    .version("1.0.0");
+
+  program
+    .command("test")
+    .description("Test a website ")
+    .argument("<url>", "Website URL")
+    .option("-t, --tier <number>", "Testing Tier", "1")
+    .option("--headless", "Run browser in headless mode")
+    .action(async (url, options) => {
+      console.log("URL:", url);
+      console.log("Tier:", options.tier);
+      console.log("Headless:", options.headless);
+
+      await testURL(url,options.tier,options.headless);
+    });
+
+  program.parse();
 }
 
 main();
